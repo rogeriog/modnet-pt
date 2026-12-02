@@ -1,8 +1,11 @@
 # STATUS — modnet-pt
 
-- **Phase:** M0–M8 implemented; model-level parity vs upstream
-  CONFIRMED on matbench_dielectric (see below); selector parity job running
-- **Last action:** 2026-11-07 — milestones M5–M7 + validation utilities:
+- **Phase:** M0–M8 implemented; model-level AND selector parity vs
+  upstream CONFIRMED on matbench_dielectric (see below)
+- **Last action:** 2026-12-02 — recorded selector parity result
+  (job finished 2026-11-08, `select-10653048.out`) and updated README
+  parity section
+- **Previous:** 2026-11-07 — milestones M5–M7 + validation utilities:
   - **M5 `search="preset"`:** `gen_presets` grid ported (presets.py:12,
     with documented guards for tiny feature counts), inner k-fold
     validation on the upstream `MATBENCH_SEED` splits, per-candidate
@@ -47,7 +50,13 @@
   modnet-pt ≤ upstream on 4/5 folds — parity within noise. Scripts +
   per-fold JSONs: `modnet-nutshell-compute/pt_parity/`, `out/pt_parity/`.
   pt ~3h/fold vs upstream ~1.4h/fold (serial candidates, float64).
-- **Next step:** selector parity result (resubmitted after index-alignment
-  fix b570d98), then parity writeup into README/explainer
+- **Selector parity (2026-11-08, `select-10653048.out`):** FRR/NMI
+  feature ranking vs upstream on matbench_dielectric (285 Matminer
+  columns → 187 ranked): top-100 overlap **97/100**, identical
+  positions 13, Spearman ρ=0.776 on common features, NMI score
+  correlation **0.9999** (max abs diff 9.8e-4). Rankings agree to
+  within tie-breaking/noise — parity confirmed.
+- **Next step:** parity writeup into the garden explainer
+  (`modnet-nutshell`); repo is feature-complete pending review
 - **Open:** upstream `matminer_2024_fast` preset exists in the ppdebreuck
   fork — candidate 7th preset, needs a DESIGN.md note if added

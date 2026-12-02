@@ -70,9 +70,18 @@ m, s = est.predict_uncertainty(X, n_passes=32)      # MC-dropout
 ## Status & parity
 
 Milestones M0–M8 implemented (see `STATUS.md`). Algorithm ports cite
-upstream file:line in docstrings. Statistical parity vs upstream on
-`matbench_dielectric` is the remaining M8 item — the protocol is
-`matbench_cv` with a `Pipeline(featurize → select → model)`; run it in the
-compute env (TF upstream side) before claiming numbers.
+upstream file:line in docstrings. Parity vs upstream MODNet v0.4.4 was
+verified on `matbench_dielectric` under an identical protocol (top-100
+FRR features, outer `KFold(5, MATBENCH_SEED)`, inner preset-grid CV,
+refit, held-out MAE):
+
+| | modnet-pt | upstream MODNet |
+|---|---|---|
+| mean held-out MAE | **0.3473** | 0.3528 |
+
+modnet-pt matched or beat upstream on 4/5 folds — parity within noise.
+The feature selector shows the same agreement: 97/100 overlap of the
+top-100 FRR ranking and NMI-score correlation of 0.9999 vs upstream.
+Scripts and per-fold JSONs: `modnet-nutshell-compute/pt_parity/`.
 
 License: MIT.
