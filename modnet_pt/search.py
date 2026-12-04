@@ -401,7 +401,7 @@ def run_ga_search(estimator, X: pd.DataFrame, y: pd.DataFrame, *,
                   classification: bool, size_pop: int = 20,
                   num_generations: int = 10, prob_mut=None, nested: int = 5,
                   early_stopping: int = 4, refit: int = 5, loss: str = "mae",
-                  seed=None, max_evals=None):
+                  seed=None, max_evals=None, sample_threshold: int = 5000):
     """Genetic-algorithm hyperparameter search — ``FitGenetic.run``
     (fit_genetic.py:510-667) as an sklearn ``fit`` mode.
 
@@ -419,7 +419,10 @@ def run_ga_search(estimator, X: pd.DataFrame, y: pd.DataFrame, *,
     fraction-mutation bug fixed, layer widths clamped >= 1, best weights
     restored on early stop. ``max_evals`` caps fitness evaluations
     (added for matched-budget comparisons; unevaluated individuals score
-    ``inf``).
+    ``inf``). Like upstream ``FitGenetic.__init__``
+    (fit_genetic.py:349-350), search runs on a random
+    ``sample_threshold``-row subset when ``len(X)`` exceeds it; the
+    winning genome is still refit on the full data.
     """
     from modnet_pt.ensembles import fit_bootstrap_members
 
@@ -428,16 +431,24 @@ def run_ga_search(estimator, X: pd.DataFrame, y: pd.DataFrame, *,
     )
     budget = [max_evals] if max_evals is not None else None
     n_feat_avail = X.shape[1]
+    n = len(X)
+    if n > sample_threshold:
+        subset = np.sort(
+            rng.choice(n, size=sample_threshold, replace=False)
+        )
+        Xs, ys = X.iloc[subset], y.iloc[subset]
+    else:
+        Xs, ys = X, y
     n_splits = nested if nested and nested > 1 else 5
-    y_first = y.iloc[:, 0].values if classification else None
-    splits = kfold_splits(len(X), y_first=y_first, n_splits=n_splits,
+    y_first = ys.iloc[:, 0].values if classification else None
+    splits = kfold_splits(len(Xs), y_first=y_first, n_splits=n_splits,
                           classification=classification)
 
     population = [
         Individual(n_feat_avail, rng, loss=loss) for _ in range(size_pop)
     ]
     all_individuals = list(population)
-    all_scores = list(_ga_fitness(estimator, population, X, y, splits,
+    all_scores = list(_ga_fitness(estimator, population, Xs, ys, splits,
                                   n_feat_avail, classification, budget))
 
     best_per_gen = []
@@ -478,7 +489,7 @@ def run_ga_search(estimator, X: pd.DataFrame, y: pd.DataFrame, *,
         for child in children:
             child.mutation(pm, rng)
 
-        child_scores = _ga_fitness(estimator, children, X, y, splits,
+        child_scores = _ga_fitness(estimator, children, Xs, ys, splits,
                                    n_feat_avail, classification, budget)
         all_individuals.extend(children)
         all_scores.extend(child_scores)
@@ -518,7 +529,7 @@ def run_ga_search(estimator, X: pd.DataFrame, y: pd.DataFrame, *,
             for train_idx, _ in splits:
                 member = clone(estimator)
                 member.set_params(**params)
-                member.fit(X.iloc[train_idx], y.iloc[train_idx])
+                member.fit(Xs.iloc[train_idx], ys.iloc[train_idx])
                 members.append(member)
 
     info = {
