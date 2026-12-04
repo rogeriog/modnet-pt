@@ -732,6 +732,7 @@ def run_smart_ga_search(estimator, X: pd.DataFrame, y: pd.DataFrame, *,
 
     info = {
         "genes": dict(best_individual.genes),
+        "best_params": best_params,
         "scores": np.asarray(val_loss),
         "generations_run": generations_run,
         "n_evaluated": int(np.isfinite(val_loss).sum()),

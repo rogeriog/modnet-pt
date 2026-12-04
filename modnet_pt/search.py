@@ -534,6 +534,7 @@ def run_ga_search(estimator, X: pd.DataFrame, y: pd.DataFrame, *,
 
     info = {
         "genes": dict(best_individual.genes),
+        "best_params": best_params,
         "scores": np.asarray(all_scores),
         "generations_run": generations_run,
         "n_evaluated": len(all_scores),
