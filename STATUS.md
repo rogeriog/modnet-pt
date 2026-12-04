@@ -56,6 +56,16 @@
   positions 13, Spearman ρ=0.776 on common features, NMI score
   correlation **0.9999** (max abs diff 9.8e-4). Rankings agree to
   within tie-breaking/noise — parity confirmed.
+- **Smart GA ported (branch `smart-ga`, 2026-12-04):** Rogério's custom
+  rewritten `FitGenetic` (modnet_hyper_opt `fit_genetic.py`, 2026-03)
+  ported as `search="ga-smart"` in `modnet_pt/search_smart.py` —
+  variable-depth genomes (n_layers 2–6, layer_mults, dropout),
+  dataset-size-adaptive gene pools, param ceiling, unique signatures,
+  repeated-holdout fitness (3→5), elitist crossover + complexity/loss
+  parent weights, scheduled mutation, neuron-multiplier tuning.
+  `max_evals=` added to both GA modes for matched-budget A/B tests.
+  10 new tests green; existing GA/search/model tests unaffected.
+  Next: matched-budget benchmark `ga` vs `ga-smart` on matbench_dielectric.
 - **Next step:** parity writeup into the garden explainer
   (`modnet-nutshell`); repo is feature-complete pending review
 - **Open:** upstream `matminer_2024_fast` preset exists in the ppdebreuck

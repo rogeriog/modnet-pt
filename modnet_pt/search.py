@@ -364,14 +364,17 @@ class Individual:
 
 
 def _ga_fitness(estimator, individuals, X, y, splits, n_feat_avail,
-                classification):
+                classification, budget=None):
     """Mean nested-CV score per individual — ``function_fitness``
     (fit_genetic.py:413-508) without multiprocessing (serial port;
-    documented deviation)."""
+    documented deviation). ``budget`` is a mutable ``[remaining]`` eval
+    counter: an individual is scored all-or-nothing over its folds."""
     scores = np.full(len(individuals), np.inf)
     keys = set(estimator.get_params())
     base_seed = getattr(estimator, "random_state", None)
     for i, ind in enumerate(individuals):
+        if budget is not None and budget[0] < len(splits):
+            break
         fold_scores = []
         for j, (train_idx, val_idx) in enumerate(splits):
             cand = clone(estimator)
@@ -382,6 +385,8 @@ def _ga_fitness(estimator, individuals, X, y, splits, n_feat_avail,
             if base_seed is not None:
                 cand.set_params(random_state=base_seed * 100003 + i * 131 + j)
             cand.fit(X.iloc[train_idx], y.iloc[train_idx])
+            if budget is not None:
+                budget[0] -= 1
             fold_scores.append(
                 cand._preset_val_score(
                     X.iloc[val_idx], y.iloc[val_idx],
@@ -396,7 +401,7 @@ def run_ga_search(estimator, X: pd.DataFrame, y: pd.DataFrame, *,
                   classification: bool, size_pop: int = 20,
                   num_generations: int = 10, prob_mut=None, nested: int = 5,
                   early_stopping: int = 4, refit: int = 5, loss: str = "mae",
-                  seed=None):
+                  seed=None, max_evals=None):
     """Genetic-algorithm hyperparameter search — ``FitGenetic.run``
     (fit_genetic.py:510-667) as an sklearn ``fit`` mode.
 
@@ -412,13 +417,16 @@ def run_ga_search(estimator, X: pd.DataFrame, y: pd.DataFrame, *,
 
     Deviations: serial evaluation (no multiprocessing), seeded RNG,
     fraction-mutation bug fixed, layer widths clamped >= 1, best weights
-    restored on early stop.
+    restored on early stop. ``max_evals`` caps fitness evaluations
+    (added for matched-budget comparisons; unevaluated individuals score
+    ``inf``).
     """
     from modnet_pt.ensembles import fit_bootstrap_members
 
     rng = np.random.default_rng(
         seed if seed is not None else (estimator.random_state or 0)
     )
+    budget = [max_evals] if max_evals is not None else None
     n_feat_avail = X.shape[1]
     n_splits = nested if nested and nested > 1 else 5
     y_first = y.iloc[:, 0].values if classification else None
@@ -430,7 +438,7 @@ def run_ga_search(estimator, X: pd.DataFrame, y: pd.DataFrame, *,
     ]
     all_individuals = list(population)
     all_scores = list(_ga_fitness(estimator, population, X, y, splits,
-                                  n_feat_avail, classification))
+                                  n_feat_avail, classification, budget))
 
     best_per_gen = []
     ranking = np.argsort(all_scores)
@@ -471,7 +479,7 @@ def run_ga_search(estimator, X: pd.DataFrame, y: pd.DataFrame, *,
             child.mutation(pm, rng)
 
         child_scores = _ga_fitness(estimator, children, X, y, splits,
-                                   n_feat_avail, classification)
+                                   n_feat_avail, classification, budget)
         all_individuals.extend(children)
         all_scores.extend(child_scores)
         generations_run = gen + 1
@@ -518,6 +526,15 @@ def run_ga_search(estimator, X: pd.DataFrame, y: pd.DataFrame, *,
         "scores": np.asarray(all_scores),
         "generations_run": generations_run,
         "n_evaluated": len(all_scores),
+        "n_fits": (
+            max_evals - budget[0]
+            if budget is not None
+            else len(all_scores) * n_splits
+        ),
         "refit": refit,
+        "budget_exhausted": bool(
+            budget is not None and budget[0] <= 0
+        ),
+        "variant": "upstream",
     }
     return members, best_params, info

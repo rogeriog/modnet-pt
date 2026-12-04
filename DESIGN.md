@@ -128,6 +128,19 @@ MODNetClassifier(...)  # softmax/sigmoid heads, cross-entropy
     (`run` at `:510`).
 - Both searches follow sklearn optics: they are `search` modes on the
   estimator, not separate classes.
+- **Smart GA** (`search="ga-smart"`, `modnet_pt/search_smart.py`): port of
+  Rogério's custom rewritten `FitGenetic` (modnet_hyper_opt
+  `fit_genetic.py`, 2026-03) — NOT an upstream-parity mode. Variable-depth
+  genomes (`n_layers` 2–6, `fraction1..5`, `layer_mults`, `dropout`),
+  dataset-size-adaptive gene pools, parameter ceiling
+  `max(500k, 0.7·N)`, gene-signature uniqueness, repeated 80/20 holdout
+  fitness (3→5 repeats), elitist-anchored crossover with
+  `complexity^-0.5 + 1/loss^5` parent weights, scheduled mutation
+  (0.2→0.3→0.5), and post-GA neuron-multiplier tuning. Deviations from the
+  reference (seeded RNG, serial eval, internal-val early stopping,
+  3-block `num_neurons` mapping) are documented in the module docstring.
+- `max_evals` (both GA modes): caps candidate *fits* for matched-budget
+  comparisons; `ga_results_["n_fits"]`/`["n_evaluated"]` report spend.
 
 ### 2.5 Validation utilities — `modnet_pt.validation`
 
