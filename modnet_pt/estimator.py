@@ -59,6 +59,39 @@ def _normalize_targets(targets, columns):
     return [[list(sub) for sub in group] for group in targets]
 
 
+def _torch_device(device: str) -> torch.device:
+    """Resolve the ``device`` param; requesting CUDA when unavailable is an
+    error — never silently fall back to CPU."""
+    dev = torch.device(device)
+    if dev.type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError(
+            f"device={device!r} requested but torch.cuda.is_available() "
+            "is False"
+        )
+    return dev
+
+
+def _network_device(network) -> torch.device:
+    return next(network.parameters()).device
+
+
+def _torch_dtype(dtype) -> torch.dtype:
+    """Resolve the ``dtype`` param ('float32'/'float64' or a torch.dtype).
+    float64 is the parity default; float32 unlocks GPU throughput (consumer/
+    datacenter GPUs have severely cut FP64 units)."""
+    if isinstance(dtype, torch.dtype):
+        dt = dtype
+    else:
+        dt = {"float32": torch.float32, "float64": torch.float64}.get(str(dtype))
+    if dt not in (torch.float32, torch.float64):
+        raise ValueError(f"dtype must be 'float32' or 'float64', got {dtype!r}")
+    return dt
+
+
+def _network_dtype(network) -> torch.dtype:
+    return next(network.parameters()).dtype
+
+
 def _train_network(network, x_all, y_list, head_weights, loss_fn, epochs,
                    batch_size, lr, rng, val_idx, train_idx,
                    patience: int = 0, min_delta: float = 0.0):
@@ -72,12 +105,14 @@ def _train_network(network, x_all, y_list, head_weights, loss_fn, epochs,
     much to reset the patience counter (Keras semantics). Best weights are
     restored when early stopping triggers."""
     optimizer = torch.optim.Adam(network.parameters(), lr=lr)
+    dev = x_all.device
+    val_idx_t = torch.tensor(val_idx, device=dev, dtype=torch.long)
     history = {"loss": []}
     if len(val_idx):
         history["val_loss"] = []
 
     def _total_loss(preds, targets):
-        total = torch.tensor(0.0, dtype=torch.float64)
+        total = x_all.new_zeros(())
         for pred, target, w in zip(preds, targets, head_weights):
             total = total + w * loss_fn(pred, target)
         return total
@@ -90,9 +125,12 @@ def _train_network(network, x_all, y_list, head_weights, loss_fn, epochs,
         perm = rng.permutation(len(train_idx))
         losses = []
         for start in range(0, len(perm), batch_size):
-            batch = train_idx[perm[start : start + batch_size]]
-            xb = x_all[torch.tensor(batch)]
-            yb = [y_i[torch.tensor(batch)] for y_i in y_list]
+            batch = torch.tensor(
+                train_idx[perm[start : start + batch_size]],
+                device=dev, dtype=torch.long,
+            )
+            xb = x_all[batch]
+            yb = [y_i[batch] for y_i in y_list]
             optimizer.zero_grad()
             total = _total_loss(network(xb), yb)
             total.backward()
@@ -103,8 +141,8 @@ def _train_network(network, x_all, y_list, head_weights, loss_fn, epochs,
             network.eval()
             with torch.no_grad():
                 total = _total_loss(
-                    network(x_all[torch.tensor(val_idx)]),
-                    [y_i[torch.tensor(val_idx)] for y_i in y_list],
+                    network(x_all[val_idx_t]),
+                    [y_i[val_idx_t] for y_i in y_list],
                 )
             val_loss = total.detach().item()
             history["val_loss"].append(val_loss)
@@ -152,7 +190,8 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
                  dropout=None,
                  val_fraction: float = 0.0, patience: int = 0,
                  min_delta: float = 0.0,
-                 random_state: int | None = None, device: str = "cpu"):
+                 random_state: int | None = None, device: str = "cpu",
+                 dtype: str = "float64"):
         self.targets = targets
         self.weights = weights
         self.n_feat = n_feat
@@ -183,6 +222,7 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
         self.min_delta = min_delta
         self.random_state = random_state
         self.device = device
+        self.dtype = dtype
 
     def _effective_dropout(self):
         """MC-dropout rate: explicit ``dropout`` wins; ``uncertainty=True``
@@ -304,10 +344,13 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
         ).fit(x)
         x = self.scale_impute_.transform(x)
 
+        dev = _torch_device(self.device)
+        dt = _torch_dtype(self.dtype)
         groups = [sub for group in targets for sub in group]
         y_list = [
             torch.tensor(
-                y_frame[sub].values.astype(np.float64), dtype=torch.float64
+                y_frame[sub].values.astype(np.float64), dtype=dt,
+                device=dev,
             )
             for sub in groups
         ]
@@ -328,13 +371,13 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
             self.n_feat, targets, num_neurons=self.num_neurons,
             act=self.act, out_act=self.out_act,
             dropout=self._effective_dropout(),
-        ).double()
+        ).to(device=dev, dtype=_torch_dtype(self.dtype))
         if self.loss == "mse":
             criterion = torch.nn.functional.mse_loss
         else:
             criterion = torch.nn.functional.l1_loss
 
-        x_all = torch.tensor(x, dtype=torch.float64)
+        x_all = torch.tensor(x, dtype=dt, device=dev)
         self.history_ = _train_network(
             self.network_, x_all, y_list, head_weights, criterion,
             self.epochs, self.batch_size, self.lr, rng, val_idx, train_idx,
@@ -397,9 +440,12 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
         x = self._scaled_X(X)
 
         self.network_.eval()
+        dev = _network_device(self.network_)
         with torch.no_grad():
-            preds = self.network_(torch.tensor(x, dtype=torch.float64))
-        preds = [p.numpy() for p in preds]
+            preds = self.network_(
+                torch.tensor(x, dtype=_network_dtype(self.network_), device=dev)
+            )
+        preds = [p.cpu().numpy() for p in preds]
 
         if remap_out_of_bounds:
             rng = np.random.default_rng(self.random_state)
@@ -453,12 +499,13 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
             if isinstance(module, torch.nn.BatchNorm1d):
                 module.eval()
         passes = []
+        dev = _network_device(self.network_)
         try:
             with torch.no_grad():
-                xt = torch.tensor(x, dtype=torch.float64)
+                xt = torch.tensor(x, dtype=_network_dtype(self.network_), device=dev)
                 for _ in range(n_passes):
                     passes.append(
-                        [p.numpy() for p in self.network_(xt)]
+                        [p.cpu().numpy() for p in self.network_(xt)]
                     )
         finally:
             self.network_.eval()
@@ -472,7 +519,9 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
 
     def _member_blob(self, member):
         return {
-            "state_dict": member.network_.state_dict(),
+            "state_dict": {
+                k: v.cpu() for k, v in member.network_.state_dict().items()
+            },
             "meta_json": json.dumps(
                 {
                     "params": member.get_params(),
@@ -502,7 +551,9 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
             "max_y": [m.tolist() for m in self.max_y_],
         }
         blob = {
-            "state_dict": self.network_.state_dict(),
+            "state_dict": {
+                k: v.cpu() for k, v in self.network_.state_dict().items()
+            },
             "meta_json": json.dumps(meta),
             "scale_impute": self.scale_impute_,
         }
@@ -541,7 +592,7 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
             len(est.feature_names_used_), est.targets_,
             num_neurons=est.num_neurons, act=est.act, out_act=est.out_act,
             dropout=est._effective_dropout(),
-        ).double()
+        ).to(device=_torch_device(est.device), dtype=_torch_dtype(est.dtype))
         est.network_.load_state_dict(blob["state_dict"])
         est.network_.eval()
         est.history_ = {}
@@ -584,7 +635,8 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
                  refit: int = 5, max_evals=None, dropout=None,
                  val_fraction: float = 0.0, patience: int = 0,
                  min_delta: float = 0.0,
-                 random_state: int | None = None, device: str = "cpu"):
+                 random_state: int | None = None, device: str = "cpu",
+                 dtype: str = "float64"):
         self.targets = targets
         self.weights = weights
         self.n_feat = n_feat
@@ -612,6 +664,7 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
         self.min_delta = min_delta
         self.random_state = random_state
         self.device = device
+        self.dtype = dtype
 
     def _effective_dropout(self):
         return 0.0 if self.dropout is None else float(self.dropout)
@@ -744,6 +797,9 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
             xscale=self.xscale, impute_missing=self.impute_missing
         ).fit(x)
         x = self.scale_impute_.transform(x)
+        dev = _torch_device(self.device)
+        dt = _torch_dtype(self.dtype)
+        y_encoded = [t.to(device=dev, dtype=dt) for t in y_encoded]
 
         if self.random_state is not None:
             torch.manual_seed(self.random_state)
@@ -761,7 +817,7 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
             self.n_feat, targets, num_neurons=self.num_neurons,
             num_classes=num_classes, act=self.act,
             dropout=self._effective_dropout(),
-        ).double()
+        ).to(device=dev, dtype=_torch_dtype(self.dtype))
 
         if self.multi_label:
             def loss_fn(pred, target):
@@ -774,7 +830,7 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
                     pred, target.squeeze(1).long()
                 )
 
-        x_all = torch.tensor(x, dtype=torch.float64)
+        x_all = torch.tensor(x, dtype=dt, device=dev)
         self.history_ = _train_network(
             self.network_, x_all, y_encoded, head_weights, loss_fn,
             self.epochs, self.batch_size, self.lr, rng, val_idx, train_idx,
@@ -819,11 +875,14 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
         x = self._scaled_X(X)
 
         self.network_.eval()
+        dev = _network_device(self.network_)
         with torch.no_grad():
-            logits = self.network_(torch.tensor(x, dtype=torch.float64))
+            logits = self.network_(
+                torch.tensor(x, dtype=_network_dtype(self.network_), device=dev)
+            )
         if self.multi_label:
-            return [torch.sigmoid(out).numpy() for out in logits]
-        return [torch.softmax(out, dim=-1).numpy() for out in logits]
+            return [torch.sigmoid(out).cpu().numpy() for out in logits]
+        return [torch.softmax(out, dim=-1).cpu().numpy() for out in logits]
 
     def _proba_frame(self, probs):
         columns = self.target_names_
@@ -902,16 +961,17 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
             if isinstance(module, torch.nn.BatchNorm1d):
                 module.eval()
         passes = []
+        dev = _network_device(self.network_)
         try:
             with torch.no_grad():
-                xt = torch.tensor(x, dtype=torch.float64)
+                xt = torch.tensor(x, dtype=_network_dtype(self.network_), device=dev)
                 for _ in range(n_passes):
                     logits = self.network_(xt)
                     if self.multi_label:
                         probs = [torch.sigmoid(o) for o in logits]
                     else:
                         probs = [torch.softmax(o, dim=-1) for o in logits]
-                    passes.append([p.numpy() for p in probs])
+                    passes.append([p.cpu().numpy() for p in probs])
         finally:
             self.network_.eval()
 
@@ -927,7 +987,9 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
 
     def _member_blob(self, member):
         return {
-            "state_dict": member.network_.state_dict(),
+            "state_dict": {
+                k: v.cpu() for k, v in member.network_.state_dict().items()
+            },
             "meta_json": json.dumps(
                 {
                     "params": member.get_params(),
@@ -955,7 +1017,9 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
             "classes": {k: v.tolist() for k, v in self.classes_.items()},
         }
         blob = {
-            "state_dict": self.network_.state_dict(),
+            "state_dict": {
+                k: v.cpu() for k, v in self.network_.state_dict().items()
+            },
             "meta_json": json.dumps(meta),
             "scale_impute": self.scale_impute_,
         }
@@ -984,7 +1048,7 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
             len(est.feature_names_used_), est.targets_,
             num_neurons=est.num_neurons, num_classes=num_classes,
             act=est.act, dropout=est._effective_dropout(),
-        ).double()
+        ).to(device=_torch_device(est.device), dtype=_torch_dtype(est.dtype))
         est.network_.load_state_dict(blob["state_dict"])
         est.network_.eval()
         est.history_ = {}
