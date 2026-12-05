@@ -16,6 +16,7 @@ accepted and normalized to the upstream form.
 from __future__ import annotations
 
 import json
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -75,16 +76,30 @@ def _network_device(network) -> torch.device:
     return next(network.parameters()).device
 
 
-def _torch_dtype(dtype) -> torch.dtype:
-    """Resolve the ``dtype`` param ('float32'/'float64' or a torch.dtype).
-    float64 is the parity default; float32 unlocks GPU throughput (consumer/
-    datacenter GPUs have severely cut FP64 units)."""
+def _torch_dtype(dtype, device=None) -> torch.dtype:
+    """Resolve the ``dtype`` param ('auto'/'float32'/'float64' or a torch.dtype).
+    'auto' keeps float64 on CPU (the parity default) but selects float32 on
+    CUDA, because GPU FP64 units are severely cut (measured on A10: fp32 is
+    ~6x faster than fp64, which itself is barely faster than CPU); a warning
+    informs the user of the precision choice."""
     if isinstance(dtype, torch.dtype):
         dt = dtype
+    elif str(dtype) == "auto":
+        dev = torch.device(device) if device is not None else torch.device("cpu")
+        dt = torch.float32 if dev.type == "cuda" else torch.float64
+        if dev.type == "cuda":
+            warnings.warn(
+                "dtype='auto' with device='cuda': using float32 precision "
+                "(GPU FP64 is severely hardware-limited). Pass "
+                "dtype='float64' explicitly for full precision.",
+                stacklevel=3,
+            )
     else:
         dt = {"float32": torch.float32, "float64": torch.float64}.get(str(dtype))
     if dt not in (torch.float32, torch.float64):
-        raise ValueError(f"dtype must be 'float32' or 'float64', got {dtype!r}")
+        raise ValueError(
+            f"dtype must be 'auto', 'float32' or 'float64', got {dtype!r}"
+        )
     return dt
 
 
@@ -191,7 +206,7 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
                  val_fraction: float = 0.0, patience: int = 0,
                  min_delta: float = 0.0,
                  random_state: int | None = None, device: str = "cpu",
-                 dtype: str = "float64"):
+                 dtype: str = "auto"):
         self.targets = targets
         self.weights = weights
         self.n_feat = n_feat
@@ -345,7 +360,7 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
         x = self.scale_impute_.transform(x)
 
         dev = _torch_device(self.device)
-        dt = _torch_dtype(self.dtype)
+        dt = _torch_dtype(self.dtype, self.device)
         groups = [sub for group in targets for sub in group]
         y_list = [
             torch.tensor(
@@ -371,7 +386,7 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
             self.n_feat, targets, num_neurons=self.num_neurons,
             act=self.act, out_act=self.out_act,
             dropout=self._effective_dropout(),
-        ).to(device=dev, dtype=_torch_dtype(self.dtype))
+        ).to(device=dev, dtype=_torch_dtype(self.dtype, self.device))
         if self.loss == "mse":
             criterion = torch.nn.functional.mse_loss
         else:
@@ -592,7 +607,7 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
             len(est.feature_names_used_), est.targets_,
             num_neurons=est.num_neurons, act=est.act, out_act=est.out_act,
             dropout=est._effective_dropout(),
-        ).to(device=_torch_device(est.device), dtype=_torch_dtype(est.dtype))
+        ).to(device=_torch_device(est.device), dtype=_torch_dtype(est.dtype, est.device))
         est.network_.load_state_dict(blob["state_dict"])
         est.network_.eval()
         est.history_ = {}
@@ -636,7 +651,7 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
                  val_fraction: float = 0.0, patience: int = 0,
                  min_delta: float = 0.0,
                  random_state: int | None = None, device: str = "cpu",
-                 dtype: str = "float64"):
+                 dtype: str = "auto"):
         self.targets = targets
         self.weights = weights
         self.n_feat = n_feat
@@ -798,7 +813,7 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
         ).fit(x)
         x = self.scale_impute_.transform(x)
         dev = _torch_device(self.device)
-        dt = _torch_dtype(self.dtype)
+        dt = _torch_dtype(self.dtype, self.device)
         y_encoded = [t.to(device=dev, dtype=dt) for t in y_encoded]
 
         if self.random_state is not None:
@@ -817,7 +832,7 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
             self.n_feat, targets, num_neurons=self.num_neurons,
             num_classes=num_classes, act=self.act,
             dropout=self._effective_dropout(),
-        ).to(device=dev, dtype=_torch_dtype(self.dtype))
+        ).to(device=dev, dtype=_torch_dtype(self.dtype, self.device))
 
         if self.multi_label:
             def loss_fn(pred, target):
@@ -1048,7 +1063,7 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
             len(est.feature_names_used_), est.targets_,
             num_neurons=est.num_neurons, num_classes=num_classes,
             act=est.act, dropout=est._effective_dropout(),
-        ).to(device=_torch_device(est.device), dtype=_torch_dtype(est.dtype))
+        ).to(device=_torch_device(est.device), dtype=_torch_dtype(est.dtype, est.device))
         est.network_.load_state_dict(blob["state_dict"])
         est.network_.eval()
         est.history_ = {}
