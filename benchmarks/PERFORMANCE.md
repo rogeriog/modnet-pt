@@ -65,8 +65,15 @@ Measured on A10 (`tests/gpu_device_test.py`, `gpu_dtype_probe.py`):
   per-core speed differs even before contention.
 - `gpuqos` caps at 2 concurrent GPU jobs per user; `preemptible` QoS allows
   30 (jobs must be resumable per unit of work).
-- TODO(pending probes 11670739/11670740): whether `--hint=nomultithread`
-  on packed keira nodes recovers per-task speed for 8-thread jobs.
+- **`--hint=nomultithread` is the single biggest lever on keira** (probes
+  11670739/11670740, identical 8-thread big-fit workload on packed nodes):
+  default allocation 40-60s vs nomultithread 6-7s — **6-10x faster**.
+  Default cpu allocation lands threads on hyperthread siblings of already
+  busy cores; nomultithread guarantees whole physical cores. The first
+  nested-benchmark arrays lost ~20 tasks to timeout because of this.
+  Even nomultithread keira (6-7s) stays ~2.3x slower than uncontended
+  IceLake (2.8s) — packed-node memory bandwidth — so keep it in mind when
+  extrapolating walltimes across partitions.
 
 ## Recommended SLURM templates
 
@@ -75,10 +82,14 @@ GA search array task (serial fits, the common case):
 ```bash
 #SBATCH -p keira
 #SBATCH --cpus-per-task=4
+#SBATCH --hint=nomultithread
 #SBATCH --mem=8G
 export OMP_NUM_THREADS=4
 export MKL_NUM_THREADS=4
 ```
+
+(`--hint=nomultithread` costs packing density but is 6-10x faster per task
+on packed nodes — always worth it for walltime-bound work; see evidence.)
 
 Final training on large data:
 
