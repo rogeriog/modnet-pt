@@ -330,6 +330,15 @@ class FRFeatureSelector(TransformerMixin, BaseEstimator):
     (preprocessing.py:48), ``n_samples=6000`` (feature_selection subsample
     size), ``drop_thr=0.2`` (cross-NMI entropy drop).
 
+    ``cross_nmi`` and ``nmi_target`` accept precomputed NMI DataFrames,
+    mirroring upstream ``feature_selection(cross_nmi=...)``
+    (preprocessing.py:950, 994) and ``FRR.fit(nmi_feats_target,
+    cross_nmi_feats)`` (sklearn.py:95-118): when provided, the expensive
+    O(p^2) cross-NMI (or the target NMI) is skipped. ``cross_nmi`` is
+    unsupervised — one matrix can be shared across folds/candidates;
+    ``nmi_target`` is supervised, so precomputing it on full data leaks
+    labels and should only be used on the training split.
+
     Note: upstream subsamples the cross-NMI computation with a fixed seed
     (``random_state=12``) and the target NMI unseeded; here both subsamples
     use ``random_state`` (defaulting to the upstream fixed seed), so fits are
@@ -339,7 +348,7 @@ class FRFeatureSelector(TransformerMixin, BaseEstimator):
     def __init__(self, n_features: int = 64, rr_parameters: dict | None = None,
                  n_neighbors: int = 3, n_samples: int = 6000,
                  drop_thr: float = 0.2, random_state: int | None = None,
-                 n_jobs: int = 1):
+                 n_jobs: int = 1, cross_nmi=None, nmi_target=None):
         self.n_features = n_features
         self.rr_parameters = rr_parameters
         self.n_neighbors = n_neighbors
@@ -347,6 +356,8 @@ class FRFeatureSelector(TransformerMixin, BaseEstimator):
         self.drop_thr = drop_thr
         self.random_state = random_state
         self.n_jobs = n_jobs
+        self.cross_nmi = cross_nmi
+        self.nmi_target = nmi_target
 
     def _as_frame(self, X, columns=None):
         if isinstance(X, pd.DataFrame):
@@ -386,25 +397,36 @@ class FRFeatureSelector(TransformerMixin, BaseEstimator):
             df_nmi = X_frame
         y_nmi = y_frame.loc[df_nmi.index]
 
-        self.nmi_target_ = pd.concat(
-            [
-                nmi_target(
-                    df_nmi,
-                    y_nmi[[target]],
-                    n_neighbors=self.n_neighbors,
-                    random_state=seed,
-                )
-                for target in y_nmi.columns
-            ],
-            axis=1,
-        )
-        self.cross_nmi_ = get_cross_nmi(
-            df_nmi,
-            drop_thr=self.drop_thr,
-            n_neighbors=self.n_neighbors,
-            random_state=seed,
-            n_jobs=self.n_jobs,
-        )
+        if self.nmi_target is not None:
+            # upstream FRR.fit: pass-through of a precomputed target-NMI
+            # dataframe (sklearn.py:113-114)
+            t = self.nmi_target
+            self.nmi_target_ = t.to_frame() if isinstance(t, pd.Series) else t
+        else:
+            self.nmi_target_ = pd.concat(
+                [
+                    nmi_target(
+                        df_nmi,
+                        y_nmi[[target]],
+                        n_neighbors=self.n_neighbors,
+                        random_state=seed,
+                    )
+                    for target in y_nmi.columns
+                ],
+                axis=1,
+            )
+        if self.cross_nmi is not None:
+            # upstream feature_selection(cross_nmi=...): pass-through of a
+            # precomputed feature-feature NMI (preprocessing.py:987-988)
+            self.cross_nmi_ = self.cross_nmi
+        else:
+            self.cross_nmi_ = get_cross_nmi(
+                df_nmi,
+                drop_thr=self.drop_thr,
+                n_neighbors=self.n_neighbors,
+                random_state=seed,
+                n_jobs=self.n_jobs,
+            )
 
         rankings = {}
         traces = {}
