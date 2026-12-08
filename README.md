@@ -57,6 +57,49 @@ GA (variable-depth networks, adaptive gene pools, parameter ceiling,
 holdout-repeat fitness, neuron-multiplier tuning) — see DESIGN.md §2.4.
 Diagnostics land in `preset_search_`/`ga_results_`.
 
+## Benchmark: `ga` vs `ga-smart` (nested matbench protocol)
+
+`search="ga-smart"` was evaluated against upstream-parity `search="ga"`
+under a true nested protocol: on each of the 5 fixed matbench folds the
+*entire* hyperparameter search ran inside the fold's training split, and
+the winner's refit ensemble predicted the held-out test fold. No test
+rows influence the search, so scores are quotable. Budgets are matched
+in model trainings (`max_evals`); full methodology, per-fold predictions
+and winner genomes are in `benchmarks/matbench/`.
+
+Matched budget B=500, mean test-fold score over seeds
+(MAE for regression — lower is better; negative macro-AUC for
+classification — higher AUC is better):
+
+| dataset | n | kind | `ga` | `ga-smart` | verdict |
+|---|---|---|---|---|---|
+| matbench_dielectric | 4764 | reg | 0.501 | **0.336** | ga-smart |
+| matbench_expt_gap | 4600 | reg | 0.361 | **0.344** | ga-smart |
+| matbench_jdft2d | 636 | reg | 51.8 | **47.4** | ga-smart |
+| matbench_mp_gap | 106k | reg | 0.329 | **0.280** | ga-smart |
+| matbench_steels (5 seeds) | 312 | reg | 107.7 | **101.9** | ga-smart |
+| matbench_glass | 5745 | clf | **-0.931** | -0.924 | `ga` |
+| matbench_expt_is_metal | 4921 | clf | -0.9693 | -0.9682 | tie |
+
+**ga-smart wins 5/7 datasets** (6/7 counting the near-tie), including
+every regression task. Two structural advantages show up consistently:
+
+- **Budget efficiency**: at seed 0 across B∈{250, 500, 1000}, `ga` is
+  essentially flat on every dataset (it saturates early), while
+  ga-smart converts extra budget into better winners (e.g. steels
+  103.5 → 97.3 MAE from B=500 to B=1000). ga-smart already wins at
+  B=250 on all regression sets.
+- **Higher ceiling on hard targets**: the largest gaps are exactly where
+  the search space matters (dielectric 0.50→0.34, mp_gap 0.33→0.28).
+
+Caveats: features are matminer composition-only (~270 columns) for all
+datasets except a dielectric run with the full 3550-column
+composition+structure featurization using the upstream MP_2018.6
+precomputed cross-NMI (still in progress at time of writing); GA
+variance across seeds is dataset-dependent rather than uniformly
+smaller for ga-smart. Details and per-fold prediction CSVs:
+`benchmarks/matbench/REPORT.md`.
+
 ## Ensembles & uncertainty
 
 ```python

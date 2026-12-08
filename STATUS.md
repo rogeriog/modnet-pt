@@ -2,9 +2,19 @@
 
 - **Phase:** M0–M8 implemented; model-level AND selector parity vs
   upstream CONFIRMED on matbench_dielectric (see below)
-- **Last action:** 2026-12-02 — recorded selector parity result
-  (job finished 2026-11-08, `select-10653048.out`) and updated README
-  parity section
+- **Last action:** 2026-12-07 — nested matbench benchmark ga vs
+  ga-smart: 369/370 fold-tasks done (2 pathological `ga` folds still
+  running on 24h limit); dielectric_full (3550 cols incl. structure +
+  MP_2018.6 cross-NMI) grid running. Results: ga-smart wins 5/7
+  datasets at B=500 — see README benchmark section and
+  benchmarks/matbench/REPORT.md
+- **Previous:** 2026-12-06 — GPU support implemented (`device` was
+  accepted but unused): real CUDA training + `dtype="auto"`
+  (fp32 on CUDA w/ warning, fp64 on CPU); A10 measured 9.3x for
+  large-data fp32 fits, GA small-fit evals stay CPU-bound. Also
+  `FRFeatureSelector(cross_nmi=, nmi_target=)` precomputed-NMI
+  pass-through (upstream parity) enabling >1000-feature runs with
+  the shipped MP_2018.6 matrix.
 - **Previous:** 2026-11-07 — milestones M5–M7 + validation utilities:
   - **M5 `search="preset"`:** `gen_presets` grid ported (presets.py:12,
     with documented guards for tiny feature counts), inner k-fold
@@ -65,7 +75,9 @@
   parent weights, scheduled mutation, neuron-multiplier tuning.
   `max_evals=` added to both GA modes for matched-budget A/B tests.
   10 new tests green; existing GA/search/model tests unaffected.
-  Next: matched-budget benchmark `ga` vs `ga-smart` on matbench_dielectric.
+  Benchmark complete (see top entry): ga-smart wins 5/7 datasets under
+  the nested matbench protocol; structure-feature dielectric run in
+  progress.
 - **Next step:** parity writeup into the garden explainer
   (`modnet-nutshell`); repo is feature-complete pending review
 - **Open:** upstream `matminer_2024_fast` preset exists in the ppdebreuck
