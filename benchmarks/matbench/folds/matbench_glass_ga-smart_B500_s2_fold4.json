@@ -1,0 +1,64 @@
+{
+  "dataset": "matbench_glass",
+  "kind": "classification",
+  "variant": "ga-smart",
+  "max_evals": 500,
+  "seed": 2,
+  "fold": 4,
+  "matbench_seed": 18012019,
+  "n_train": 4544,
+  "n_test": 1136,
+  "score": -0.9260648655570747,
+  "metric": "neg_macro_auc",
+  "wall_s": 4952.5,
+  "n_fits": 498,
+  "n_evaluated": 166,
+  "generations_run": 8,
+  "best_fitness": -0.9155061664449651,
+  "genes": {
+    "act": "leaky_relu",
+    "loss": "mae",
+    "dropout": 0.3,
+    "n_neurons_first_layer": 512,
+    "fraction1": 0.5,
+    "fraction2": 1,
+    "fraction3": 0.5,
+    "fraction4": 0.75,
+    "fraction5": 0.75,
+    "xscale": "standard",
+    "lr": 0.0005,
+    "batch_size": 256,
+    "epochs": 87,
+    "n_feat": 173,
+    "n_layers": 3,
+    "layer_mults": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "best_params": {
+    "n_feat": 173,
+    "num_neurons": [
+      [
+        512
+      ],
+      [
+        256
+      ],
+      [
+        256
+      ]
+    ],
+    "act": "leaky_relu",
+    "lr": 0.0005,
+    "batch_size": 256,
+    "epochs": 800,
+    "xscale": "standard",
+    "dropout": 0.3,
+    "search": "none",
+    "patience": 30,
+    "min_delta": 0.001,
+    "val_fraction": 0.2
+  }
+}

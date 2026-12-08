@@ -1,0 +1,57 @@
+{
+  "dataset": "matbench_glass",
+  "kind": "classification",
+  "variant": "ga",
+  "max_evals": 250,
+  "seed": 0,
+  "fold": 1,
+  "matbench_seed": 18012019,
+  "n_train": 4544,
+  "n_test": 1136,
+  "score": -0.919085660049039,
+  "metric": "neg_macro_auc",
+  "wall_s": 4577.3,
+  "n_fits": 250,
+  "n_evaluated": 100,
+  "generations_run": 5,
+  "best_fitness": -0.9226504074417455,
+  "genes": {
+    "act": "elu",
+    "loss": "categorical_crossentropy",
+    "n_neurons_first_layer": 224,
+    "fraction1": 0.75,
+    "fraction2": 0.5,
+    "fraction3": 1,
+    "xscale": "standard",
+    "impute_missing": 0,
+    "lr": 0.001,
+    "batch_size": 256,
+    "n_feat": 120
+  },
+  "best_params": {
+    "n_feat": 120,
+    "num_neurons": [
+      [
+        224
+      ],
+      [
+        168
+      ],
+      [
+        84
+      ],
+      [
+        84
+      ]
+    ],
+    "act": "elu",
+    "lr": 0.001,
+    "batch_size": 256,
+    "epochs": 800,
+    "xscale": "standard",
+    "impute_missing": 0,
+    "search": "none",
+    "patience": 30,
+    "min_delta": 0.001
+  }
+}

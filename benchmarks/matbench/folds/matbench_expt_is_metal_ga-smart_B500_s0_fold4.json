@@ -1,0 +1,61 @@
+{
+  "dataset": "matbench_expt_is_metal",
+  "kind": "classification",
+  "variant": "ga-smart",
+  "max_evals": 500,
+  "seed": 0,
+  "fold": 4,
+  "matbench_seed": 18012019,
+  "n_train": 3937,
+  "n_test": 984,
+  "score": -0.9631744195653971,
+  "metric": "neg_macro_auc",
+  "wall_s": 4329.0,
+  "n_fits": 498,
+  "n_evaluated": 166,
+  "generations_run": 7,
+  "best_fitness": -0.9644553528482099,
+  "genes": {
+    "act": "leaky_relu",
+    "loss": "mae",
+    "dropout": 0,
+    "n_neurons_first_layer": 512,
+    "fraction1": 1,
+    "fraction2": 1,
+    "fraction3": 0.5,
+    "fraction4": 1,
+    "fraction5": 1,
+    "xscale": "minmax",
+    "lr": 0.0005,
+    "batch_size": 16,
+    "epochs": 37,
+    "n_feat": 150,
+    "n_layers": 2,
+    "layer_mults": [
+      1.0,
+      1.0
+    ]
+  },
+  "best_params": {
+    "n_feat": 150,
+    "num_neurons": [
+      [
+        512
+      ],
+      [],
+      [
+        512
+      ]
+    ],
+    "act": "leaky_relu",
+    "lr": 0.0005,
+    "batch_size": 16,
+    "epochs": 800,
+    "xscale": "minmax",
+    "dropout": 0,
+    "search": "none",
+    "patience": 30,
+    "min_delta": 0.001,
+    "val_fraction": 0.2
+  }
+}

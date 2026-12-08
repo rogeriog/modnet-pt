@@ -1,0 +1,67 @@
+{
+  "dataset": "matbench_mp_gap",
+  "kind": "regression",
+  "variant": "ga-smart",
+  "max_evals": 500,
+  "seed": 0,
+  "fold": 0,
+  "matbench_seed": 18012019,
+  "n_train": 84890,
+  "n_test": 21223,
+  "score": 0.27225448720312656,
+  "metric": "mae",
+  "wall_s": 8020.3,
+  "n_fits": 498,
+  "n_evaluated": 166,
+  "generations_run": 7,
+  "best_fitness": 0.4983022420002126,
+  "genes": {
+    "act": "leaky_relu",
+    "loss": "mae",
+    "dropout": 0,
+    "n_neurons_first_layer": 409,
+    "fraction1": 1,
+    "fraction2": 0.5,
+    "fraction3": 0.25,
+    "fraction4": 0.25,
+    "fraction5": 1,
+    "xscale": "minmax",
+    "lr": 0.0005,
+    "batch_size": 256,
+    "epochs": 115,
+    "n_feat": 150,
+    "n_layers": 4,
+    "layer_mults": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "best_params": {
+    "n_feat": 150,
+    "num_neurons": [
+      [
+        409
+      ],
+      [
+        409,
+        204
+      ],
+      [
+        51
+      ]
+    ],
+    "act": "leaky_relu",
+    "lr": 0.0005,
+    "batch_size": 256,
+    "epochs": 800,
+    "xscale": "minmax",
+    "loss": "mae",
+    "dropout": 0,
+    "search": "none",
+    "patience": 30,
+    "min_delta": 0.001,
+    "val_fraction": 0.2
+  }
+}

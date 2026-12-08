@@ -1,0 +1,67 @@
+{
+  "dataset": "matbench_steels",
+  "kind": "regression",
+  "variant": "ga-smart",
+  "max_evals": 500,
+  "seed": 2,
+  "fold": 2,
+  "matbench_seed": 18012019,
+  "n_train": 250,
+  "n_test": 62,
+  "score": 88.35008264274855,
+  "metric": "mae",
+  "wall_s": 1095.1,
+  "n_fits": 498,
+  "n_evaluated": 166,
+  "generations_run": 9,
+  "best_fitness": 95.30448727540346,
+  "genes": {
+    "act": "elu",
+    "loss": "mae",
+    "dropout": 0,
+    "n_neurons_first_layer": 51,
+    "fraction1": 1,
+    "fraction2": 1,
+    "fraction3": 0.75,
+    "fraction4": 1,
+    "fraction5": 1,
+    "xscale": "standard",
+    "lr": 0.005,
+    "batch_size": 32,
+    "epochs": 210,
+    "n_feat": 32,
+    "n_layers": 4,
+    "layer_mults": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "best_params": {
+    "n_feat": 32,
+    "num_neurons": [
+      [
+        51
+      ],
+      [
+        51,
+        51
+      ],
+      [
+        38
+      ]
+    ],
+    "act": "elu",
+    "lr": 0.005,
+    "batch_size": 32,
+    "epochs": 800,
+    "xscale": "standard",
+    "loss": "mae",
+    "dropout": 0,
+    "search": "none",
+    "patience": 30,
+    "min_delta": 0.001,
+    "val_fraction": 0.2
+  }
+}

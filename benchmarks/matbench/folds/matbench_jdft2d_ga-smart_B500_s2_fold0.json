@@ -1,0 +1,65 @@
+{
+  "dataset": "matbench_jdft2d",
+  "kind": "regression",
+  "variant": "ga-smart",
+  "max_evals": 500,
+  "seed": 2,
+  "fold": 0,
+  "matbench_seed": 18012019,
+  "n_train": 508,
+  "n_test": 128,
+  "score": 40.16486852370616,
+  "metric": "mae",
+  "wall_s": 1274.0,
+  "n_fits": 480,
+  "n_evaluated": 160,
+  "generations_run": 6,
+  "best_fitness": 38.81075416629602,
+  "genes": {
+    "act": "elu",
+    "loss": "mae",
+    "dropout": 0,
+    "n_neurons_first_layer": 512,
+    "fraction1": 0.75,
+    "fraction2": 0.75,
+    "fraction3": 1,
+    "fraction4": 0.75,
+    "fraction5": 0.5,
+    "xscale": "standard",
+    "lr": 0.005,
+    "batch_size": 64,
+    "epochs": 46,
+    "n_feat": 150,
+    "n_layers": 3,
+    "layer_mults": [
+      1.2,
+      0.8,
+      1.0
+    ]
+  },
+  "best_params": {
+    "n_feat": 150,
+    "num_neurons": [
+      [
+        614
+      ],
+      [
+        307
+      ],
+      [
+        288
+      ]
+    ],
+    "act": "elu",
+    "lr": 0.005,
+    "batch_size": 64,
+    "epochs": 800,
+    "xscale": "standard",
+    "loss": "mae",
+    "dropout": 0,
+    "search": "none",
+    "patience": 30,
+    "min_delta": 0.001,
+    "val_fraction": 0.2
+  }
+}

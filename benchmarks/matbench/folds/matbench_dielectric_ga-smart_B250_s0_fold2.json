@@ -1,0 +1,65 @@
+{
+  "dataset": "matbench_dielectric",
+  "kind": "regression",
+  "variant": "ga-smart",
+  "max_evals": 250,
+  "seed": 0,
+  "fold": 2,
+  "matbench_seed": 18012019,
+  "n_train": 3811,
+  "n_test": 953,
+  "score": 0.45258444972719336,
+  "metric": "mae",
+  "wall_s": 4133.8,
+  "n_fits": 249,
+  "n_evaluated": 83,
+  "generations_run": 6,
+  "best_fitness": 0.2994250322755063,
+  "genes": {
+    "act": "elu",
+    "loss": "mae",
+    "dropout": 0,
+    "n_neurons_first_layer": 64,
+    "fraction1": 1,
+    "fraction2": 0.25,
+    "fraction3": 0.75,
+    "fraction4": 0.25,
+    "fraction5": 0.75,
+    "xscale": "standard",
+    "lr": 0.001,
+    "batch_size": 16,
+    "epochs": 84,
+    "n_feat": 160,
+    "n_layers": 3,
+    "layer_mults": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "best_params": {
+    "n_feat": 160,
+    "num_neurons": [
+      [
+        64
+      ],
+      [
+        64
+      ],
+      [
+        16
+      ]
+    ],
+    "act": "elu",
+    "lr": 0.001,
+    "batch_size": 16,
+    "epochs": 800,
+    "xscale": "standard",
+    "loss": "mae",
+    "dropout": 0,
+    "search": "none",
+    "patience": 30,
+    "min_delta": 0.001,
+    "val_fraction": 0.2
+  }
+}

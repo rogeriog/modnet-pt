@@ -1,0 +1,57 @@
+{
+  "dataset": "matbench_expt_is_metal",
+  "kind": "classification",
+  "variant": "ga",
+  "max_evals": 250,
+  "seed": 0,
+  "fold": 1,
+  "matbench_seed": 18012019,
+  "n_train": 3937,
+  "n_test": 984,
+  "score": -0.9699330744443526,
+  "metric": "neg_macro_auc",
+  "wall_s": 2756.5,
+  "n_fits": 250,
+  "n_evaluated": 80,
+  "generations_run": 4,
+  "best_fitness": -0.9651127187889712,
+  "genes": {
+    "act": "elu",
+    "loss": "categorical_crossentropy",
+    "n_neurons_first_layer": 288,
+    "fraction1": 0.5,
+    "fraction2": 0.25,
+    "fraction3": 0.5,
+    "xscale": "standard",
+    "impute_missing": "mean",
+    "lr": 0.005,
+    "batch_size": 128,
+    "n_feat": 100
+  },
+  "best_params": {
+    "n_feat": 100,
+    "num_neurons": [
+      [
+        288
+      ],
+      [
+        144
+      ],
+      [
+        36
+      ],
+      [
+        18
+      ]
+    ],
+    "act": "elu",
+    "lr": 0.005,
+    "batch_size": 128,
+    "epochs": 800,
+    "xscale": "standard",
+    "impute_missing": "mean",
+    "search": "none",
+    "patience": 30,
+    "min_delta": 0.001
+  }
+}
