@@ -147,7 +147,7 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
                  search_folds: int = 5, presets=None,
                  size_pop: int = 20, num_generations: int = 10,
                  prob_mut=None, nested: int = 5, early_stopping: int = 4,
-                 refit: int = 5,
+                 refit: int = 5, max_evals=None,
                  bootstrap: int = 0, uncertainty: bool = False,
                  dropout=None,
                  val_fraction: float = 0.0, patience: int = 0,
@@ -174,6 +174,7 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
         self.nested = nested
         self.early_stopping = early_stopping
         self.refit = refit
+        self.max_evals = max_evals
         self.bootstrap = bootstrap
         self.uncertainty = uncertainty
         self.dropout = dropout
@@ -193,7 +194,7 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
     def _check_config(self):
         if self.loss not in _LOSSES:
             raise ValueError(f"loss must be one of {_LOSSES}, got {self.loss!r}")
-        if self.search not in ("none", "preset", "ga"):
+        if self.search not in ("none", "preset", "ga", "ga-smart"):
             raise ValueError(f"unknown search mode {self.search!r}")
         if self.bootstrap < 0:
             raise ValueError("bootstrap must be >= 0")
@@ -243,20 +244,26 @@ class MODNetRegressor(RegressorMixin, BaseEstimator):
             self.n_features_in_ = X.shape[1]
             return self
 
-        if self.search == "ga":
+        if self.search in ("ga", "ga-smart"):
             if self.bootstrap:
                 raise ValueError(
                     "bootstrap>0 is not supported with search='ga' — the GA "
                     "refit already produces an ensemble (refit param)"
                 )
-            from modnet_pt.search import run_ga_search
+            if self.search == "ga":
+                from modnet_pt.search import run_ga_search as _run_search
+            else:
+                from modnet_pt.search_smart import (
+                    run_smart_ga_search as _run_search,
+                )
 
-            members, _, info = run_ga_search(
+            members, _, info = _run_search(
                 self, X, y_frame, classification=False,
                 size_pop=self.size_pop, num_generations=self.num_generations,
                 prob_mut=self.prob_mut, nested=self.nested,
                 early_stopping=self.early_stopping, refit=self.refit,
                 loss=self.loss, seed=self.random_state,
+                max_evals=self.max_evals,
             )
             self.ensemble_ = members
             self.ga_results_ = info
@@ -574,7 +581,7 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
                  search: str = "none", search_folds: int = 5, presets=None,
                  size_pop: int = 20, num_generations: int = 10,
                  prob_mut=None, nested: int = 5, early_stopping: int = 4,
-                 refit: int = 5, dropout=None,
+                 refit: int = 5, max_evals=None, dropout=None,
                  val_fraction: float = 0.0, patience: int = 0,
                  min_delta: float = 0.0,
                  random_state: int | None = None, device: str = "cpu"):
@@ -598,6 +605,7 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
         self.nested = nested
         self.early_stopping = early_stopping
         self.refit = refit
+        self.max_evals = max_evals
         self.dropout = dropout
         self.val_fraction = val_fraction
         self.patience = patience
@@ -620,7 +628,7 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
         return pd.DataFrame(arr, columns=names)
 
     def fit(self, X, y):
-        if self.search not in ("none", "preset", "ga"):
+        if self.search not in ("none", "preset", "ga", "ga-smart"):
             raise ValueError(f"unknown search mode {self.search!r}")
 
         if isinstance(X, pd.DataFrame):
@@ -648,15 +656,21 @@ class MODNetClassifier(ClassifierMixin, BaseEstimator):
             self.n_features_in_ = X.shape[1]
             return self
 
-        if self.search == "ga":
-            from modnet_pt.search import run_ga_search
+        if self.search in ("ga", "ga-smart"):
+            if self.search == "ga":
+                from modnet_pt.search import run_ga_search as _run_search
+            else:
+                from modnet_pt.search_smart import (
+                    run_smart_ga_search as _run_search,
+                )
 
-            members, _, info = run_ga_search(
+            members, _, info = _run_search(
                 self, X, y_frame, classification=True,
                 size_pop=self.size_pop, num_generations=self.num_generations,
                 prob_mut=self.prob_mut, nested=self.nested,
                 early_stopping=self.early_stopping, refit=self.refit,
                 loss="categorical_crossentropy", seed=self.random_state,
+                max_evals=self.max_evals,
             )
             self.ensemble_ = members
             self.ga_results_ = info

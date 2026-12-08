@@ -20,6 +20,7 @@ _ACTIVATIONS = {
     "sigmoid": nn.Sigmoid,
     "tanh": nn.Tanh,
     "elu": nn.ELU,
+    "leaky_relu": nn.LeakyReLU,
     "selu": nn.SELU,
     "softplus": nn.Softplus,
     "linear": nn.Identity,

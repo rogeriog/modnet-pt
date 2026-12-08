@@ -42,13 +42,20 @@ MODNetRegressor(search="preset")   # upstream gen_presets grid + inner 5-fold
 MODNetRegressor(search="ga",       # genetic algorithm (Individual genome)
                 size_pop=20, num_generations=10, nested=5,
                 early_stopping=4, refit=5)
+MODNetRegressor(search="ga-smart",  # custom smart GA (variable-depth
+                size_pop=20, num_generations=10,  # genomes, holdout
+                early_stopping=4, refit=5)        # fitness + tuning)
 ```
 
 `search_folds`/`nested` control inner CV folds (≤1 coerces to 5, as
 upstream); `presets=` accepts a custom preset list. GA `refit>0` produces
 a bootstrap ensemble of the winning genome; `refit=0` ensembles the
-fold-models of the top-10 individuals. Diagnostics land in
-`preset_search_`/`ga_results_`.
+fold-models of the top-10 individuals. `max_evals=` caps candidate fits
+in either GA mode for matched-budget comparisons (`ga_results_["n_fits"]`
+reports spend). `search="ga-smart"` is the port of the custom rewritten
+GA (variable-depth networks, adaptive gene pools, parameter ceiling,
+holdout-repeat fitness, neuron-multiplier tuning) — see DESIGN.md §2.4.
+Diagnostics land in `preset_search_`/`ga_results_`.
 
 ## Ensembles & uncertainty
 
