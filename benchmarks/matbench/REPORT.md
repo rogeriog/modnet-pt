@@ -15,7 +15,7 @@
 |---|---|---|---|---|
 | dielectric | ga | 0.5013 | 0.0312 | 0.484, 0.515, 0.504 |
 | dielectric | ga-smart | 0.3363 | 0.0052 | 0.334, 0.339, 0.336 |
-| dielectric_full | ga | 0.4335 | 0.0245 | 0.446, 0.421 |
+| dielectric_full | ga | 0.4231 | 0.0435 | 0.446, 0.421, 0.402 |
 | dielectric_full | ga-smart | 0.3004 | 0.0193 | 0.299, 0.311, 0.292 |
 | expt_gap | ga | 0.3612 | 0.0085 | 0.356, 0.363, 0.364 |
 | expt_gap | ga-smart | 0.3441 | 0.0042 | 0.344, 0.342, 0.346 |
@@ -50,7 +50,3 @@
 | mp_gap | ga-smart | 0.2783 | 0.2739 | 0.2735 |
 | steels | ga | 111.3923 | 109.4496 | 107.2029 |
 | steels | ga-smart | 103.7410 | 103.4953 | 97.3136 |
-
-## Incomplete combos (1)
-
-- matbench_dielectric_full ga B500 s2: 4/5 folds

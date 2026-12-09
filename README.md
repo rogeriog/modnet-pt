@@ -74,6 +74,7 @@ classification — higher AUC is better):
 | dataset | n | kind | `ga` | `ga-smart` | verdict |
 |---|---|---|---|---|---|
 | matbench_dielectric | 4764 | reg | 0.501 | **0.336** | ga-smart |
+| matbench_dielectric (full feats) | 4764 | reg | 0.423 | **0.300** | ga-smart |
 | matbench_expt_gap | 4600 | reg | 0.361 | **0.344** | ga-smart |
 | matbench_jdft2d | 636 | reg | 51.8 | **47.4** | ga-smart |
 | matbench_mp_gap | 106k | reg | 0.329 | **0.280** | ga-smart |
@@ -81,8 +82,8 @@ classification — higher AUC is better):
 | matbench_glass | 5745 | clf | **-0.931** | -0.924 | `ga` |
 | matbench_expt_is_metal | 4921 | clf | -0.9693 | -0.9682 | tie |
 
-**ga-smart wins 5/7 datasets** (6/7 counting the near-tie), including
-every regression task. Two structural advantages show up consistently:
+**ga-smart wins 6/8 dataset-evaluations** (7/8 counting the near-tie),
+including every regression task. Two structural advantages show up consistently:
 
 - **Budget efficiency**: at seed 0 across B∈{250, 500, 1000}, `ga` is
   essentially flat on every dataset (it saturates early), while
@@ -92,12 +93,13 @@ every regression task. Two structural advantages show up consistently:
 - **Higher ceiling on hard targets**: the largest gaps are exactly where
   the search space matters (dielectric 0.50→0.34, mp_gap 0.33→0.28).
 
-Caveats: features are matminer composition-only (~270 columns) for all
-datasets except a dielectric run with the full 3550-column
-composition+structure featurization using the upstream MP_2018.6
-precomputed cross-NMI (still in progress at time of writing); GA
-variance across seeds is dataset-dependent rather than uniformly
-smaller for ga-smart. Details and per-fold prediction CSVs:
+The `dielectric (full feats)` row uses the full 3550-column
+composition+structure featurization with the upstream MP_2018.6
+precomputed cross-NMI: structure features help both variants
+(ga 0.501→0.423, ga-smart 0.336→0.300) but the ranking is unchanged —
+the ga-smart advantage is not an artifact of feature starvation.
+Caveats: GA variance across seeds is dataset-dependent rather than
+uniformly smaller for ga-smart. Details and per-fold prediction CSVs:
 `benchmarks/matbench/REPORT.md`.
 
 ## Ensembles & uncertainty
